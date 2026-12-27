@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chess6x10 v2.3 — Mugni</title>
+<title>Chess6x10 v2.4.2 — Mugni</title>
 <style>
 :root{--bg:#101326;--panel:#202642;--line:#46527c;--accent:#a894ff;--text:#f4f2ff;--muted:#b9bfd8}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#34345d,#101326 58%);color:var(--text);font:15px/1.5 system-ui,sans-serif}
@@ -56,6 +56,40 @@ const lessons=[
 ["Cari ancaman Raja","Cari jalur yang memungkinkan kamu menangkap Raja lawan. Ingat: Chess6x10 tidak memakai skak atau skakmat."],
 ["Promosi Prajurit","Prajurit yang mencapai baris terakhir bisa dipromosikan menjadi Knight atau Archer. Pilih sesuai kebutuhan posisi."]
 ];
+function updateClocks(){
+ const w=document.getElementById("whiteClock"),b=document.getElementById("blackClock");
+ if(!w||!b)return;
+ const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+ w.textContent=fmt(clocks.w);b.textContent=fmt(clocks.b);
+ w.classList.toggle("active",clockStarted&&clockSide==="w"&&!over);
+ b.classList.toggle("active",clockStarted&&clockSide==="b"&&!over);
+}
+function stopClock(){
+ if(clockTimer!==null){clearInterval(clockTimer);clockTimer=null;}
+}
+function startClock(){
+ if(clockTimer!==null||over)return;
+ clockTimer=setInterval(()=>{
+  if(over){stopClock();return;}
+  clocks[clockSide]=Math.max(0,clocks[clockSide]-1);
+  updateClocks();
+  if(clocks[clockSide]===0){
+   over=true;stopClock();
+   logs.push("Waktu habis — "+(clockSide==="w"?"Hitam":"Putih")+" menang.");
+   render();
+  }
+ },1000);
+}
+function renderLesson(){
+ const box=document.getElementById("lesson");
+ if(!box)return;
+ const item=lessons[lessonIndex];
+ box.innerHTML="<b>Pelajaran "+(lessonIndex+1)+" — "+item[0]+"</b><p class='small muted'>"+item[1]+"</p><button class='action secondary' id='nextLesson' "+(lessonIndex===lessons.length-1?"disabled":"")+">Pelajaran berikutnya →</button>";
+ const next=document.getElementById("nextLesson");
+ if(next)next.addEventListener("click",()=>{
+  if(lessonIndex<lessons.length-1){lessonIndex++;renderLesson();}
+ });
+}
 const glyphs={
  classic:{K:"♔",Q:"♕",A:"♗",N:"♜",P:"♟",k:"♚",q:"♛",a:"♝",n:"♜",p:"♟"},
  symbols:{K:"♔",Q:"✦",A:"◆",N:"▤",P:"●",k:"♚",q:"✧",a:"◇",n:"▥",p:"○"},
@@ -88,7 +122,7 @@ function doMove(from,to,promo=null){
  if(p.toUpperCase()==="P"&&((s==="w"&&r===0)||(s==="b"&&r===9))&&!promo)board[to]=s==="w"?"N":"n";
  const san=notation(p,capt,to);logs.push((Math.floor(records.length/2)+1)+(s==="w"?". ":"... ")+san);
  records.push({side:s,from,to,piece:p,captured:capt,notation:san,before:history[history.length-1]?.board||null,after:board.slice()});
- turn=s==="w"?"b":"w";clockSide=turn;selected=-1;legal=[];finishCheck();if(over)stopClock();render();
+ turn=s==="w"?"b":"w";clockSide=turn;selected=-1;legal=[];finishCheck();if(over)stopClock();updateClocks();render();
 }
 function render(){
  const el=document.getElementById("board");el.innerHTML="";
@@ -152,14 +186,30 @@ function analyze(){
  const box=document.getElementById("coach");if(!records.length){box.textContent="Belum ada langkah untuk dianalisis. Mainkan beberapa langkah terlebih dahulu.";return;}
  let html=`<b>Ringkasan Coach</b><p>${records.length} langkah dianalisis. Penilaian memakai heuristik materi dan ancaman langsung sesuai aturan Chess6x10.</p>`;
  records.forEach((rec,i)=>{const [rating,why]=rateMove(rec);html+=`<div class="coach-result"><span class="pill">${rating}</span><b>${i+1}. ${rec.side==="w"?"Putih":"Hitam"}: ${rec.notation}</b><div class="small muted">${why}</div></div>`;});
- const best=allMoves(board,turn).map(([f,t])=>{const {board:nb,captured}=applyTo(board,f,t,turn);const [r]=rc(t);if(nb[t].toUpperCase()==="P"&&((turn==="w"&&r===0)||(turn==="b"&&r===9)))nb[t]=turn==="w"?"N":"n";return {f,t,score:capt.toUpperCase()===(turn==="w"?"k":"K")?99999:evaluate(nb)*(turn==="b"?1:-1)};}).sort((a,b)=>b.score-a.score)[0];
+ const best=allMoves(board,turn).map(([f,t])=>{const {board:nb,captured}=applyTo(board,f,t,turn);const [r]=rc(t);if(nb[t].toUpperCase()==="P"&&((turn==="w"&&r===0)||(turn==="b"&&r===9)))nb[t]=turn==="w"?"N":"n";return {f,t,score:captured.toUpperCase()===(turn==="w"?"k":"K")?99999:evaluate(nb)*(turn==="b"?1:-1)};}).sort((a,b)=>b.score-a.score)[0];
  if(best)html+=`<div class="coach-result"><b>💡 Kandidat langkah berikutnya:</b><br>${coord(best.f)} → ${coord(best.t)}<div class="small muted">Saran sederhana berdasarkan nilai materi; bukan jaminan langkah terbaik secara strategis.</div></div>`;
  box.innerHTML=html;
 }
 document.getElementById("analyze").onclick=analyze;
+document.getElementById("boardTheme").addEventListener("change",e=>{
+ const pair=themes[e.target.value]||themes.classic;
+ document.documentElement.style.setProperty("--sq-light",pair[0]);
+ document.documentElement.style.setProperty("--sq-dark",pair[1]);
+});
+document.getElementById("timeControl").addEventListener("change",e=>{
+ clockStart=Number(e.target.value)||600;
+ stopClock();clocks={w:clockStart,b:clockStart};clockStarted=false;clockSide=turn;
+ updateClocks();
+});
+document.getElementById("resign").addEventListener("click",()=>{
+ if(over)return;
+ over=true;stopClock();
+ logs.push((turn==="w"?"Putih":"Hitam")+" menyerah — "+(turn==="w"?"Hitam":"Putih")+" menang.");
+ selected=-1;legal=[];render();
+});
 document.getElementById("pieceStyle").onchange=render;
-document.getElementById("reset").onclick=()=>{stopClock();board=initial.slice();turn="w";selected=-1;legal=[];history=[];logs=[];records=[];over=false;busy=false;clocks={w:clockStart,b:clockStart};clockStarted=false;clockSide="w";document.getElementById("coach").textContent="Selesaikan beberapa langkah, lalu tekan Analisis untuk mendapat evaluasi.";render();};
+document.getElementById("reset").onclick=()=>{stopClock();board=initial.slice();turn="w";selected=-1;legal=[];history=[];logs=[];records=[];over=false;busy=false;clocks={w:clockStart,b:clockStart};clockStarted=false;clockSide="w";document.getElementById("coach").textContent="Selesaikan beberapa langkah, lalu tekan Analisis untuk mendapat evaluasi.";updateClocks();render();};
 document.getElementById("undo").onclick=()=>{if(!history.length||busy)return;const h=history.pop();board=h.board;turn=h.turn;logs=h.logs;records=h.records;over=h.over;selected=-1;legal=[];if(mode==="bot"&&turn==="b"&&history.length){const h2=history.pop();board=h2.board;turn=h2.turn;logs=h2.logs;records=h2.records;over=h2.over;}render();};
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.getElementById("levelBox").classList.toggle("hidden",mode!=="bot");document.getElementById("reset").click();});
-render();
+renderLesson();updateClocks();render();
 </script></body></html>
