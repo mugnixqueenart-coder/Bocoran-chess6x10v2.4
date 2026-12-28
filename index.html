@@ -21,7 +21,7 @@ button,select{font:inherit}.tab,.action,select{border:1px solid var(--line);bord
 .light{background:#eee5d5}.dark{background:#6e7896}.selected{box-shadow:inset 0 0 0 4px #f2cb68}.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#173d2b99;position:absolute}.capture:after{content:"";position:absolute;inset:3px;border:4px solid #d95d73;border-radius:50%}
 .white{color:white;text-shadow:1px 1px 2px #171727}.black{color:#171727;text-shadow:0 1px 1px #fff8}
 .status{font-weight:800;color:#f0c978;margin:12px 0}.log{max-height:230px;overflow:auto;background:#14192c;border-radius:10px;padding:10px;white-space:pre-wrap;font-family:monospace}
-.hidden{display:none}.clock{font-size:20px;font-weight:900;padding:6px 12px;border-radius:9px;background:#101629;border:1px solid var(--line);font-variant-numeric:tabular-nums}.clock.active{border-color:#f0c978;color:#f0c978}.square.light{background:var(--sq-light,#eee5d5)}.square.dark{background:var(--sq-dark,#6e7896)}.level{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.small{font-size:13px}.coach-result{padding:10px;border-radius:10px;background:#14192c;margin:8px 0}.pill{display:inline-block;padding:3px 9px;border-radius:20px;background:#55458e;margin-right:6px;font-weight:700}
+.hidden{display:none}.clock{font-size:20px;font-weight:900;padding:6px 12px;border-radius:9px;background:#101629;border:1px solid var(--line);font-variant-numeric:tabular-nums}.clock.active{border-color:#f0c978;color:#f0c978}.square.light{background:var(--sq-light,#eee5d5)}.square.dark{background:var(--sq-dark,#6e7896)}.level{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.small{font-size:13px}.coach-result{padding:10px;border-radius:10px;background:#14192c;margin:8px 0}.pill{display:inline-block;padding:3px 9px;border-radius:20px;background:#55458e;margin-right:6px;font-weight:700}.coach-profile{display:flex;align-items:center;gap:12px;margin:8px 0;padding:10px;background:#14192c;border:1px solid var(--line);border-radius:12px}.coach-avatar{width:68px;height:68px;flex:0 0 68px;border-radius:50%;object-fit:cover;background:#34345d;border:2px solid var(--accent);display:grid;place-items:center;font-size:26px;font-weight:900}.coach-tools{display:grid;gap:7px;margin:8px 0}.coach-tools input{max-width:100%;font-size:12px}
 @media(max-width:800px){.layout{grid-template-columns:1fr}.square{font-size:clamp(20px,7vw,40px)}}
 </style>
 </head>
@@ -37,7 +37,20 @@ button,select{font:inherit}.tab,.action,select{border:1px solid var(--line);bord
 <div class="boardrow"><div class="ranks"><span>10</span><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div><div id="board" class="board"></div></div>
 <div id="status" class="status">Giliran Putih</div><div id="hint" class="muted">Pilih bidak putih, lalu kotak tujuan.</div>
 <div class="controls"><button class="action secondary" id="undo">↶ Urungkan</button><button class="action secondary" id="reset">Mulai ulang</button><button class="action secondary" id="resign">🏳️ Nyerah</button><button class="action" id="analyze">🧠 Coach: Analisis</button></div>
-</div><aside><h3>Riwayat Langkah</h3><div id="log" class="log">Belum ada langkah.</div><h3>Chess Coach</h3><div id="coach" class="coach-result">Selesaikan beberapa langkah, lalu tekan Analisis untuk mendapat evaluasi.</div>
+</div><aside><h3>Riwayat Langkah</h3><div id="log" class="log">Belum ada langkah.</div><h3>♟️ Virtual Coach</h3>
+<div class="level"><label for="coachChoice">Pilih Coach:</label>
+<select id="coachChoice"><option value="mugni">Coach Mugni</option><option value="queen">Coach Queen</option></select></div>
+<div class="coach-profile">
+  <img id="coachAvatar" class="coach-avatar" alt="Avatar coach" hidden>
+  <div id="coachInitial" class="coach-avatar">M</div>
+  <div><b id="coachName">Coach Mugni</b><div id="coachSpecialty" class="small muted">Strategi, evaluasi, dan keamanan Raja.</div></div>
+</div>
+<div class="coach-tools small">
+  <label>Foto Coach Mugni <input type="file" id="mugniPhoto" accept="image/*"></label>
+  <label>Foto Coach Queen <input type="file" id="queenPhoto" accept="image/*"></label>
+  <span class="muted">Foto tersimpan di browser perangkat ini.</span>
+</div>
+<div id="coach" class="coach-result">Selesaikan beberapa langkah, lalu tekan Analisis untuk mendapat evaluasi.</div>
 <h3>🎓 Pelajaran Coach Mugni</h3><div id="lesson" class="coach-result"><b>Pelajaran 1 — Amankan Raja</b><p class="small muted">Di Chess6x10, Raja bisa ditangkap langsung. Sebelum memindahkan bidak, periksa apakah Raja sendiri berada dalam jangkauan lawan.</p><button class="action secondary" id="nextLesson">Pelajaran berikutnya →</button></div>
 <div class="level"><label for="pieceStyle">Gaya bidak:</label><select id="pieceStyle"><option value="classic">Klasik</option><option value="symbols">Simbol alternatif</option><option value="letters">Huruf</option></select></div>
 <p class="muted small">Raja harus dimakan untuk menang. Tidak ada skak atau skakmat. Prajurit promosi menjadi Knight atau Archer.</p></aside></div>
@@ -56,6 +69,31 @@ const lessons=[
 ["Cari ancaman Raja","Cari jalur yang memungkinkan kamu menangkap Raja lawan. Ingat: Chess6x10 tidak memakai skak atau skakmat."],
 ["Promosi Prajurit","Prajurit yang mencapai baris terakhir bisa dipromosikan menjadi Knight atau Archer. Pilih sesuai kebutuhan posisi."]
 ];
+const coachProfiles={
+ mugni:{name:"Coach Mugni",initial:"M",specialty:"Strategi, evaluasi, dan keamanan Raja.",voice:"Mari kita periksa keputusanmu dengan tenang."},
+ queen:{name:"Coach Queen",initial:"Q",specialty:"Taktik, kombinasi, dan mencari peluang.",voice:"Ayo cari peluang taktis terbaik dari posisi ini!"}
+};
+function currentCoach(){return coachProfiles[document.getElementById("coachChoice").value]||coachProfiles.mugni;}
+function renderCoachProfile(){
+ const key=document.getElementById("coachChoice").value;
+ const profile=currentCoach(),avatar=document.getElementById("coachAvatar"),initial=document.getElementById("coachInitial");
+ document.getElementById("coachName").textContent=profile.name;
+ document.getElementById("coachSpecialty").textContent=profile.specialty;
+ const saved=localStorage.getItem("chess6x10_coach_"+key);
+ if(saved){avatar.src=saved;avatar.hidden=false;initial.hidden=true;}
+ else{avatar.removeAttribute("src");avatar.hidden=true;initial.hidden=false;initial.textContent=profile.initial;}
+}
+function setupCoachPhoto(inputId,key){
+ const input=document.getElementById(inputId);
+ input.addEventListener("change",()=>{
+  const file=input.files&&input.files[0];if(!file)return;
+  if(!file.type.startsWith("image/")){alert("Pilih file gambar.");input.value="";return;}
+  if(file.size>2*1024*1024){alert("Ukuran foto maksimal 2 MB.");input.value="";return;}
+  const reader=new FileReader();
+  reader.onload=()=>{try{localStorage.setItem("chess6x10_coach_"+key,reader.result);renderCoachProfile();}catch(e){alert("Foto tidak bisa disimpan. Coba gambar yang lebih kecil.");}};
+  reader.readAsDataURL(file);
+ });
+}
 function updateClocks(){
  const w=document.getElementById("whiteClock"),b=document.getElementById("blackClock");
  if(!w||!b)return;
@@ -76,7 +114,7 @@ function startClock(){
   if(clocks[clockSide]===0){
    over=true;stopClock();
    logs.push("Waktu habis — "+(clockSide==="w"?"Hitam":"Putih")+" menang.");
-   render();
+   showCoachDebrief();render();
   }
  },1000);
 }
@@ -122,7 +160,7 @@ function doMove(from,to,promo=null){
  if(p.toUpperCase()==="P"&&((s==="w"&&r===0)||(s==="b"&&r===9))&&!promo)board[to]=s==="w"?"N":"n";
  const san=notation(p,capt,to);logs.push((Math.floor(records.length/2)+1)+(s==="w"?". ":"... ")+san);
  records.push({side:s,from,to,piece:p,captured:capt,notation:san,before:history[history.length-1]?.board||null,after:board.slice()});
- turn=s==="w"?"b":"w";clockSide=turn;selected=-1;legal=[];finishCheck();if(over)stopClock();updateClocks();render();
+ turn=s==="w"?"b":"w";clockSide=turn;selected=-1;legal=[];finishCheck();if(over){stopClock();showCoachDebrief();}updateClocks();render();
 }
 function render(){
  const el=document.getElementById("board");el.innerHTML="";
@@ -182,9 +220,14 @@ function rateMove(rec){
  if(enemyKing>=0&&allMoves(after,ownSide).some(([f,t])=>t===enemyKing)){rating="Brilliant";why="Langkah ini membuka kesempatan menangkap Raja lawan pada giliran berikutnya.";}
  return [rating,why];
 }
+function showCoachDebrief(){
+ const profile=currentCoach(),box=document.getElementById("coach");
+ const winner=board.includes("K")&&!board.includes("k")?"Putih":!board.includes("K")&&board.includes("k")?"Hitam":"Permainan selesai";
+ box.innerHTML=`<b>${profile.name} — Evaluasi Akhir</b><p>${profile.voice}</p><p>Match selesai. ${winner==="Permainan selesai"?"Periksa kembali riwayat langkah untuk melihat jalannya pertandingan.":winner+" memenangkan pertandingan."}</p><p class="small muted">Tekan Analisis untuk melihat penilaian setiap langkah.</p>`;
+}
 function analyze(){
  const box=document.getElementById("coach");if(!records.length){box.textContent="Belum ada langkah untuk dianalisis. Mainkan beberapa langkah terlebih dahulu.";return;}
- let html=`<b>Ringkasan Coach</b><p>${records.length} langkah dianalisis. Penilaian memakai heuristik materi dan ancaman langsung sesuai aturan Chess6x10.</p>`;
+ const profile=currentCoach();let html=`<b>${profile.name} — Analisis Pertandingan</b><p>${profile.voice} ${records.length} langkah dianalisis. Penilaian memakai heuristik materi dan ancaman langsung sesuai aturan Chess6x10.</p>`;
  records.forEach((rec,i)=>{const [rating,why]=rateMove(rec);html+=`<div class="coach-result"><span class="pill">${rating}</span><b>${i+1}. ${rec.side==="w"?"Putih":"Hitam"}: ${rec.notation}</b><div class="small muted">${why}</div></div>`;});
  const best=allMoves(board,turn).map(([f,t])=>{const {board:nb,captured}=applyTo(board,f,t,turn);const [r]=rc(t);if(nb[t].toUpperCase()==="P"&&((turn==="w"&&r===0)||(turn==="b"&&r===9)))nb[t]=turn==="w"?"N":"n";return {f,t,score:captured.toUpperCase()===(turn==="w"?"k":"K")?99999:evaluate(nb)*(turn==="b"?1:-1)};}).sort((a,b)=>b.score-a.score)[0];
  if(best)html+=`<div class="coach-result"><b>💡 Kandidat langkah berikutnya:</b><br>${coord(best.f)} → ${coord(best.t)}<div class="small muted">Saran sederhana berdasarkan nilai materi; bukan jaminan langkah terbaik secara strategis.</div></div>`;
@@ -205,11 +248,13 @@ document.getElementById("resign").addEventListener("click",()=>{
  if(over)return;
  over=true;stopClock();
  logs.push((turn==="w"?"Putih":"Hitam")+" menyerah — "+(turn==="w"?"Hitam":"Putih")+" menang.");
- selected=-1;legal=[];render();
+ selected=-1;legal=[];showCoachDebrief();render();
 });
 document.getElementById("pieceStyle").onchange=render;
 document.getElementById("reset").onclick=()=>{stopClock();board=initial.slice();turn="w";selected=-1;legal=[];history=[];logs=[];records=[];over=false;busy=false;clocks={w:clockStart,b:clockStart};clockStarted=false;clockSide="w";document.getElementById("coach").textContent="Selesaikan beberapa langkah, lalu tekan Analisis untuk mendapat evaluasi.";updateClocks();render();};
 document.getElementById("undo").onclick=()=>{if(!history.length||busy)return;const h=history.pop();board=h.board;turn=h.turn;logs=h.logs;records=h.records;over=h.over;selected=-1;legal=[];if(mode==="bot"&&turn==="b"&&history.length){const h2=history.pop();board=h2.board;turn=h2.turn;logs=h2.logs;records=h2.records;over=h2.over;}render();};
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.getElementById("levelBox").classList.toggle("hidden",mode!=="bot");document.getElementById("reset").click();});
-renderLesson();updateClocks();render();
+document.getElementById("coachChoice").addEventListener("change",renderCoachProfile);
+setupCoachPhoto("mugniPhoto","mugni");setupCoachPhoto("queenPhoto","queen");
+renderCoachProfile();renderLesson();updateClocks();render();
 </script></body></html>
